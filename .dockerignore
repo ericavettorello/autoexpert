@@ -1,0 +1,30 @@
+# Виртуальное окружение и кэш Python
+.venv
+venv
+__pycache__
+*.py[cod]
+*.egg-info
+.eggs
+
+# Git и IDE
+.git
+.gitignore
+.idea
+.vscode
+*.md
+
+# Локальные данные и секреты
+.env
+*.log
+storage
+
+# Docker
+Dockerfile
+docker-compose*.yml
+.dockerignore
+
+# Тесты и прочее
+.pytest_cache
+.coverage
+htmlcov
+*.db

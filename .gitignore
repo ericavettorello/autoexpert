@@ -1,0 +1,44 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.eggs/
+
+# Secrets and local env
+.env
+
+# User data and runtime artifacts
+storage/
+*.log
+
+# Keep logs directory in repo
+!logs/
+!logs/.gitkeep
+
+# Frontend
+autoexpert-frontend/node_modules/
+autoexpert-frontend/dist/
+autoexpert-frontend/logs/
+autoexpert-frontend/tsconfig.tsbuildinfo
+autoexpert-frontend/*.local
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temp / local test outputs
+_tmp_*.docx
+_tmp_*.pdf
+
+# Cursor / local assets (not part of app)
+.cursor/
