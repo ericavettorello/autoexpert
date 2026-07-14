@@ -9,6 +9,27 @@
 
 ---
 
+## Быстрый старт (клон с GitHub)
+
+```powershell
+git clone https://github.com/<ваш-аккаунт>/AUTOEXPERT.git
+cd AUTOEXPERT
+copy .env.example .env
+# Отредактируйте .env: DATABASE_URL, REDIS_URL, SECRET_KEY, PROXYAPI_API_KEY
+
+docker compose up -d --build
+docker compose exec api alembic upgrade head
+```
+
+Интерфейс: **http://localhost** · API: **http://localhost:8000** · Swagger: **http://localhost:8000/docs**
+
+> **Windows:** если команда `docker` не найдена, добавьте в PATH каталог  
+> `C:\Program Files\Docker\Docker\resources\bin` или перезапустите терминал после старта Docker Desktop.
+
+> **Важно:** файл `.env` не хранится в репозитории. Каталог `storage/` с загруженными материалами клиентов тоже не коммитится — создаётся локально при работе.
+
+---
+
 ## Запуск в Docker
 
 Рекомендуемый способ запуска (в том числе для переноса на сервер): все сервисы поднимаются контейнерами.
@@ -27,13 +48,15 @@
 **1. Запустить все контейнеры** (включая frontend на порту 80):
 
 ```powershell
-docker compose up
+docker compose up -d --build
 ```
 
-Или в фоне:
+Первый запуск или после `git pull` с изменениями в коде — используйте **`--build`**, чтобы пересобрать образы `api`, `celery` и `web`.
+
+Для просмотра логов в консоли (без `-d`):
 
 ```powershell
-docker compose up -d
+docker compose up --build
 ```
 
 **2. Применить миграции** (один раз после первого запуска или после новых миграций):
@@ -270,51 +293,14 @@ alembic current
 
 ## Адреса для тестирования
 
-Основной адрес:
-http://127.0.0.1:8000
+| Назначение | URL |
+|------------|-----|
+| Интерфейс (Docker) | http://localhost |
+| API | http://127.0.0.1:8000 |
+| Swagger | http://127.0.0.1:8000/docs |
+| Health | http://127.0.0.1:8000/health |
 
-Swagger (тестирование API):
-http://127.0.0.1:8000/docs
-
-Проверка состояния:
-http://127.0.0.1:8000/health
-
-Когда будет сервер:
-
-https://autoexpert.ru
-https://api.autoexpert.ru
-
-docker compose down
-docker compose build
-docker compose up -d
-docker compose up -d --build api
-docker compose up -d --build celery
-docker compose build --no-cache
-
-пересобрать всё:
-docker compose up -d --build
-
-Полезно проверить логи:
-docker compose logs -f celery
-
-
-Очистить таблицы через Docker можно так:
-docker compose exec api python scripts
-
-Проверить, что контейнеры пересобраны после правки и запущены:
-docker compose ps
-
-Очистить кэш сборки и пересобрать без кэша:
-docker builder prune -af
-docker compose build --no-cache
-
-При **старте сервиса `api`** автоматически выполняется `alembic upgrade head` (схема БД подтягивается сама). При необходимости отключить: переменная окружения `DISABLE_ALEMBIC_STARTUP=1`.
-
-Вручную (если контейнер не поднимали или миграции отключены):
-`docker compose exec api alembic upgrade head`
-
-Чтобы убедиться наверняка, что обновление прошло успешно:
-`docker compose exec api alembic current`
+---
 
 ### Экспорт Word после обработки дела
 
@@ -338,8 +324,31 @@ docker compose build --no-cache
 - **RAR** — через пакет `rarfile`; для чтения нужен системный **unrar** (в Docker-образе ставится `unrar-free`). Если инструмента нет, в `vision_analysis.skipped_files` будет честная причина `archive_not_supported`, pipeline не падает.
 - **7z** — в текущей сборке не поддерживается (`archive_not_supported`).
 
-очистить таблицу cases
-docker run --rm -e PGPASSWORD=123456 postgres:15-alpine psql -h host.docker.internal -p 5432 -U postgres -d autoexpert -c 'TRUNCATE TABLE cases CASCADE;'
+---
 
-добавить колонку в таблицу
-docker compose exec db psql -U postgres -d autoexpert -c "ALTER TABLE cases ADD COLUMN IF NOT EXISTS result_questions_docx_path TEXT;"
+## Полезные команды Docker
+
+```powershell
+docker compose ps
+docker compose logs -f api
+docker compose logs -f celery
+docker compose restart api
+docker compose down
+docker compose up -d --build
+docker compose exec api alembic upgrade head
+docker compose exec api alembic current
+```
+
+Очистить кэш сборки при ошибках образа:
+
+```powershell
+docker builder prune -af
+docker compose build --no-cache
+docker compose up -d
+```
+
+Очистить таблицы дел (осторожно, необратимо):
+
+```powershell
+docker compose exec db psql -U postgres -d autoexpert -c "TRUNCATE TABLE cases CASCADE;"
+```

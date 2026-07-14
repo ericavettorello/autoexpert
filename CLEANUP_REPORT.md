@@ -135,7 +135,11 @@
 | Frontend production build `npm run build` | ✅ Успешно (`tsc -b && vite build`) |
 | Frontend type-check | ✅ Через `tsc -b` в составе `npm run build` (отдельного script `type-check` нет) |
 | FastAPI import `from app.main import app` | ✅ OK после `pip install -r requirements.txt` |
-| Docker compose | ⚠️ Docker CLI недоступен в среде выполнения |
+| Docker compose | ✅ `docker compose config` OK; все 5 сервисов Up (2026-07-14) |
+| Docker API `/health` | ✅ `{"status":"ok"}` на `http://localhost:8000/health` |
+| Docker frontend (nginx) | ✅ HTTP 200 на `http://localhost/` |
+| FastAPI в контейнере `api` | ✅ `AutoExpert NTE System` |
+| Volume `./logs:/app/logs` | ✅ `autoexpert.log` доступен в контейнере |
 | Запись в `logs/autoexpert.log` | ✅ Подтверждено |
 | Генерация DOCX | ✅ Покрыта тестами `test_generate_expert_docx_*`, `test_docx_*` (все прошли) |
 | Шаблоны отчётов | ✅ Логика в `app/services/reporting/generate_expert_docx.py` |
@@ -158,9 +162,9 @@
 
 ## 11. Ошибки и ограничения
 
-1. **Pre-cleanup commit:** репозиторий не был под Git до начала работ; baseline зафиксирован на `master` в текущем состоянии.
-2. **Docker:** не проверен из-за отсутствия Docker CLI.
-3. **FastAPI локально:** требует полный `pip install -r requirements.txt` (проблема окружения, не очистки).
+1. **Pre-cleanup commit:** репозиторий не был под Git до начала работ; baseline зафиксирован одним root-commit на `cleanup/project-files`.
+2. **FastAPI локально:** требует полный `pip install -r requirements.txt` (проблема окружения, не очистки).
+3. **Docker CLI в PowerShell:** `docker` не в PATH по умолчанию; используется `C:\Program Files\Docker\Docker\resources\bin\docker.exe`.
 
 ---
 

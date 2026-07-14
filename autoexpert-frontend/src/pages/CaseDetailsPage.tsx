@@ -9,6 +9,7 @@ import { getCaseResult } from "../api/resultsApi"
 import { reportError } from "../api/logsApi"
 import type { CaseDetails } from "../types/caseDetails"
 import type { Document } from "../types/document"
+import { hasTextExtractionOcrFailure } from "../utils/textExtractionWarnings"
 import {
   Container,
   Paper,
@@ -215,20 +216,7 @@ export default function CaseDetailsPage() {
     row.expert_comment ??
     "—"
   const teDocs = caseData?.result_json?.text_extraction?.documents ?? []
-  const hasOcrPopplerWarning = teDocs.some((d) =>
-    (d.warnings ?? []).some((w) => {
-      const s = String(w).toLowerCase()
-      return (
-        s.includes("poppler") ||
-        s.includes("pdftoppm") ||
-        s.includes("ocr") ||
-        s.includes("tesseract") ||
-        s.includes("page count") ||
-        s.includes("распозна") ||
-        s.includes("не была распознана")
-      )
-    })
-  )
+  const hasOcrPopplerWarning = hasTextExtractionOcrFailure(teDocs)
   const showDoneNoDamagesAlert =
     String(caseData?.status ?? "").toUpperCase() === "DONE" &&
     damageTableRows.length === 0

@@ -30,23 +30,3 @@ npm run build
 ```
 
 Артефакты в папке `dist/`.
-
-docker compose up
-docker compose up -d
-docker compose down
-docker compose up -d --build
-
-Только пересборка без запуска:
-docker compose build
-
-Перезапуск уже запущенных контейнеров
-docker compose restart
-
-Перезапуск одного сервиса, например API:
-docker compose restart api
-
-Просмотр логов
-docker compose logs -f
-
-Только один сервис:
-docker compose logs -f api

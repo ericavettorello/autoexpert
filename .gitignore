@@ -14,6 +14,8 @@ htmlcov/
 
 # Secrets and local env
 .env
+.env.*
+!.env.example
 
 # User data and runtime artifacts
 storage/
@@ -39,6 +41,11 @@ Thumbs.db
 # Temp / local test outputs
 _tmp_*.docx
 _tmp_*.pdf
+
+# Keys / certs (never commit)
+*.pem
+*.key
+*.p12
 
 # Cursor / local assets (not part of app)
 .cursor/
