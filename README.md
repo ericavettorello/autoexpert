@@ -12,7 +12,7 @@
 ## Быстрый старт (клон с GitHub)
 
 ```powershell
-git clone https://github.com/<ваш-аккаунт>/AUTOEXPERT.git
+git clone https://github.com/ericavettorello/autoexpert.git
 cd AUTOEXPERT
 copy .env.example .env
 # Отредактируйте .env: DATABASE_URL, REDIS_URL, SECRET_KEY, PROXYAPI_API_KEY
