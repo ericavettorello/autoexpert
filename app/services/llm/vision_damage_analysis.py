@@ -25,7 +25,16 @@ from app.core.logger import get_logger
 from app.models.document import Document
 from app.services.files.archive_photo_extractor import extract_images_from_archive
 from app.services.parsing.detect_document_type import ARCHIVE_EXTS, PHOTO_EXTS
-from app.services.llm.proxyapi_client import ProxyAPIError, call_proxyapi_chat_multimodal
+from app.services.llm.proxyapi_client import ProxyAPIError
+from app.services.privacy.pii_anonymizer import anonymize_filename
+from app.services.privacy.pii_image_redactor import cleanup_redacted_temp, redact_image_for_vision
+from app.services.privacy.pii_mapping_store import DbPiiMappingStore, get_memory_store
+from app.services.privacy.secure_ai_gateway import (
+    PiiLeakError,
+    PrivacyConfigError,
+    send_anonymized_multimodal,
+)
+from app.db.session import SessionLocal
 
 logger = get_logger(__name__)
 
@@ -469,36 +478,56 @@ def _run_vision_on_image_file(
     Один вызов Vision API по локальному файлу изображения.
     Возвращает (findings, None) или (None, reason) при ошибке подготовки/HTTP/JSON.
     """
-    data_url = _image_to_jpeg_data_url(
-        doc, image_path, max_dim=max_dim, jpeg_quality=jpeg_q, log_label=log_label
-    )
-    if not data_url:
-        return None, "vision_error"
-
-    instruction = (
-        f"case_id={case_id}; document_id={doc.id}; label={log_label}. "
-        "Опиши только визуально наблюдаемые повреждения по этому изображению."
-    )
-    user_content: list[dict[str, Any]] = [
-        {"type": "text", "text": instruction},
-        {"type": "image_url", "image_url": {"url": data_url}},
-    ]
-
+    redacted_path = redact_image_for_vision(case_id, image_path)
+    api_response: dict[str, Any] | None = None
     try:
-        api_response = call_proxyapi_chat_multimodal(
-            SYSTEM_PROMPT_VISION,
-            user_content,
-            model=vision_model,
-            temperature=temperature,
+        data_url = _image_to_jpeg_data_url(
+            doc, redacted_path, max_dim=max_dim, jpeg_quality=jpeg_q, log_label=log_label
         )
-    except ProxyAPIError as e:
-        logger.error(
-            "[case_id=%s] Vision: ошибка модели (document_id=%s label=%s): %s",
-            case_id,
-            doc.id,
-            log_label,
-            e,
+        if not data_url:
+            return None, "vision_error"
+
+        store = get_memory_store() if settings.PII_USE_MEMORY_STORE else None
+        session = None
+        if store is None:
+            session = SessionLocal()
+            store = DbPiiMappingStore(session)
+        try:
+            safe_label = anonymize_filename(case_id, log_label or "", store)
+        finally:
+            if session is not None:
+                session.close()
+
+        instruction = (
+            f"case_id={case_id}; document_id={doc.id}; label={safe_label}. "
+            "Опиши только визуально наблюдаемые повреждения по этому изображению."
         )
+        user_content: list[dict[str, Any]] = [
+            {"type": "text", "text": instruction},
+            {"type": "image_url", "image_url": {"url": data_url}},
+        ]
+
+        try:
+            api_response = send_anonymized_multimodal(
+                case_id,
+                SYSTEM_PROMPT_VISION,
+                user_content,
+                model=vision_model,
+                temperature=temperature,
+            )
+        except (ProxyAPIError, PiiLeakError, PrivacyConfigError) as e:
+            logger.error(
+                "[case_id=%s] Vision: ошибка модели (document_id=%s label=%s): %s",
+                case_id,
+                doc.id,
+                log_label,
+                type(e).__name__,
+            )
+            return None, "vision_error"
+    finally:
+        cleanup_redacted_temp(redacted_path, image_path)
+
+    if not api_response:
         return None, "vision_error"
 
     raw_text = _response_text(api_response)
@@ -549,10 +578,14 @@ def _response_text(api_response: dict[str, Any]) -> str:
     message = (choices[0] or {}).get("message") or {}
     content = message.get("content")
     if isinstance(content, list):
-        return "".join(
-            (p.get("text") or "") if isinstance(p, dict) else str(p) for p in content
-        )
-    return content if isinstance(content, str) else str(content or "")
+        parts = []
+        for p in content:
+            if isinstance(p, dict) and p.get("type") == "text":
+                parts.append(str(p.get("text") or ""))
+            elif isinstance(p, str):
+                parts.append(p)
+        return "\n".join(parts)
+    return content if isinstance(content, str) else ""
 
 
 def analyze_photos_with_gpt(case_id: int, photo_documents: list[Document]) -> dict[str, Any]:

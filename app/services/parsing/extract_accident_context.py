@@ -12,7 +12,12 @@ from typing import Any
 from app.core.config import settings
 from app.core.logger import get_logger
 from app.services.llm.gpt_json_utils import extract_json_object_from_response
-from app.services.llm.proxyapi_client import ProxyAPIError, call_proxyapi_chat
+from app.services.llm.proxyapi_client import ProxyAPIError
+from app.services.privacy.secure_ai_gateway import (
+    PiiLeakError,
+    PrivacyConfigError,
+    send_anonymized_chat,
+)
 
 logger = get_logger(__name__)
 
@@ -211,13 +216,14 @@ def extract_accident_context(
     )
 
     try:
-        api = call_proxyapi_chat(
+        api = send_anonymized_chat(
+            case_id,
             SYSTEM_PROMPT_ACCIDENT_CONTEXT,
             user_prompt,
             model=settings.PROXYAPI_MODEL,
             temperature=float(settings.PROXYAPI_TEMPERATURE_PRIMARY),
         )
-    except ProxyAPIError as e:
+    except (ProxyAPIError, PiiLeakError, PrivacyConfigError) as e:
         logger.error("[case_id=%s] Accident context GPT error: %s", case_id, e)
         return _finalize_accident_context(
             doc_ids,

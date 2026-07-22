@@ -12,7 +12,12 @@ from typing import Any
 
 from app.core.config import settings
 from app.core.logger import get_logger
-from app.services.llm.proxyapi_client import ProxyAPIError, call_proxyapi_chat
+from app.services.llm.proxyapi_client import ProxyAPIError
+from app.services.privacy.secure_ai_gateway import (
+    PiiLeakError,
+    PrivacyConfigError,
+    send_anonymized_chat,
+)
 
 logger = get_logger(__name__)
 
@@ -293,13 +298,14 @@ def validate_damages_with_gpt(
     temperature = float(settings.PROXYAPI_TEMPERATURE_PRIMARY)
 
     try:
-        api_response = call_proxyapi_chat(
+        api_response = send_anonymized_chat(
+            case_id,
             SYSTEM_PROMPT_DAMAGE_VALIDATION,
             user_prompt,
             model=model,
             temperature=temperature,
         )
-    except ProxyAPIError as e:
+    except (ProxyAPIError, PiiLeakError, PrivacyConfigError) as e:
         logger.error("[case_id=%s] Damage validation error: %s", case_id, e)
         return {"error": str(e)}
 

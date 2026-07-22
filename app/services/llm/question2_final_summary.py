@@ -13,7 +13,12 @@ from typing import Any
 from app.core.config import settings
 from app.core.logger import get_logger
 from app.services.llm.gpt_json_utils import extract_json_object_from_response
-from app.services.llm.proxyapi_client import ProxyAPIError, call_proxyapi_chat
+from app.services.llm.proxyapi_client import ProxyAPIError
+from app.services.privacy.secure_ai_gateway import (
+    PiiLeakError,
+    PrivacyConfigError,
+    send_anonymized_chat,
+)
 
 logger = get_logger(__name__)
 
@@ -317,13 +322,14 @@ def build_question_2_final_summary(
     )
 
     try:
-        api = call_proxyapi_chat(
+        api = send_anonymized_chat(
+            case_id,
             SYSTEM_PROMPT_Q2_FINAL,
             user_prompt,
             model=settings.PROXYAPI_MODEL,
             temperature=float(settings.PROXYAPI_TEMPERATURE_PRIMARY),
         )
-    except ProxyAPIError as e:
+    except (ProxyAPIError, PiiLeakError, PrivacyConfigError) as e:
         logger.error("[case_id=%s] Ошибка Question 2 final: %s", case_id, e)
         fallback = _build_question_2_fallback_text(
             rows,

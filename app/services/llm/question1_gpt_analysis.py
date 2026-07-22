@@ -10,7 +10,12 @@ from typing import Any
 
 from app.core.config import settings
 from app.core.logger import get_logger
-from app.services.llm.proxyapi_client import ProxyAPIError, call_proxyapi_chat
+from app.services.llm.proxyapi_client import ProxyAPIError
+from app.services.privacy.secure_ai_gateway import (
+    PiiLeakError,
+    PrivacyConfigError,
+    send_anonymized_chat,
+)
 from app.services.parsing.analyze_damage_sources import (
     _canonical_part_key,
     collapse_gpt_normalized_damages,
@@ -452,13 +457,14 @@ def analyze_question_1_with_gpt(
             label,
         )
         try:
-            api_response = call_proxyapi_chat(
+            api_response = send_anonymized_chat(
+                case_id,
                 SYSTEM_PROMPT_Q1,
                 user_prompt,
                 model=model,
                 temperature=temp,
             )
-        except ProxyAPIError as e:
+        except (ProxyAPIError, PiiLeakError, PrivacyConfigError) as e:
             logger.error("[case_id=%s] Ошибка ProxyAPI (%s): %s", case_id, label, e)
             return {"error": str(e)}
 

@@ -123,7 +123,10 @@ def call_proxyapi_chat(
         logger.error("ProxyAPI request error: %s", e)
         raise ProxyAPIError(f"ProxyAPI request failed: {e}") from e
 
-    body_preview = response.text[:2000] if response.text else None
+    body_preview = None
+    if response.text:
+        # Не логируем тело ответа (может содержать текст модели / PII) — только длина
+        body_preview = f"(body_len={len(response.text)})"
 
     if response.status_code >= 400:
         logger.error(
@@ -134,7 +137,7 @@ def call_proxyapi_chat(
         raise ProxyAPIError(
             f"ProxyAPI HTTP {response.status_code}",
             status_code=response.status_code,
-            body_preview=body_preview,
+            body_preview=None,
         )
 
     try:
@@ -205,24 +208,25 @@ def call_proxyapi_chat_multimodal(
         logger.error("ProxyAPI multimodal request error: %s", e)
         raise ProxyAPIError(f"ProxyAPI request failed: {e}") from e
 
-    body_preview = response.text[:2000] if response.text else None
+    body_len = len(response.text) if response.text else 0
+    body_meta = f"(body_len={body_len})" if body_len else None
 
     if response.status_code >= 400:
         logger.error(
             "ProxyAPI multimodal HTTP %s: %s",
             response.status_code,
-            body_preview or "(пустое тело)",
+            body_meta or "(пустое тело)",
         )
         raise ProxyAPIError(
             f"ProxyAPI HTTP {response.status_code}",
             status_code=response.status_code,
-            body_preview=body_preview,
+            body_preview=None,
         )
 
     try:
         data = response.json()
     except ValueError as e:
-        logger.error("ProxyAPI multimodal: ответ не JSON: %s", body_preview)
+        logger.error("ProxyAPI multimodal: ответ не JSON: %s", body_meta)
         raise ProxyAPIError("ProxyAPI: ответ не является JSON") from e
 
     if not isinstance(data, dict):

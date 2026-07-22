@@ -15,13 +15,18 @@
 git clone https://github.com/ericavettorello/autoexpert.git
 cd AUTOEXPERT
 copy .env.example .env
-# Отредактируйте .env: DATABASE_URL, REDIS_URL, SECRET_KEY, PROXYAPI_API_KEY
+# Отредактируйте .env: DATABASE_URL, REDIS_URL, SECRET_KEY, PROXYAPI_API_KEY,
+# PII_MAPPING_MASTER_KEY (обязателен для внешних AI-запросов; Fernet.generate_key())
 
 docker compose up -d --build
 docker compose exec api alembic upgrade head
 ```
 
 Интерфейс: **http://localhost** · API: **http://localhost:8000** · Swagger: **http://localhost:8000/docs**
+
+> **Обезличивание PII:** перед ProxyAPI все тексты проходят через Secure AI Gateway (`app/services/privacy/`).  
+> Задайте `PII_MAPPING_MASTER_KEY` в `.env` (см. `.env.example`). Без ключа AI-шаги с текстом блокируются.  
+> Подробности: [`PRIVACY_IMPLEMENTATION_REPORT.md`](PRIVACY_IMPLEMENTATION_REPORT.md).
 
 > **Windows:** если команда `docker` не найдена, добавьте в PATH каталог  
 > `C:\Program Files\Docker\Docker\resources\bin` или перезапустите терминал после старта Docker Desktop.

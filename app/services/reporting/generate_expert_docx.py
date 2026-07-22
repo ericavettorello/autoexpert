@@ -13,6 +13,9 @@ from docx.table import Table
 
 from app.core.config import settings
 from app.core.logger import get_logger
+from app.db.session import SessionLocal
+from app.services.privacy.pii_anonymizer import restore_obj
+from app.services.privacy.pii_mapping_store import DbPiiMappingStore, get_memory_store
 from app.services.parsing.analyze_damage_sources import (
     _canonical_part_key,
     _description_merge_key,
@@ -149,6 +152,35 @@ def _sanitize_cell_text(value: Any) -> str:
         else:
             out.append(" ")
     return "".join(out)
+
+
+def _restore_for_docx(case_id: int, result_json: dict[str, Any]) -> dict[str, Any]:
+    """Страховка: вернуть исходные значения вместо ***МЕТОК***, если остались в result_json."""
+    try:
+        if settings.PII_USE_MEMORY_STORE:
+            store = get_memory_store()
+            return restore_obj(case_id, result_json, store)
+        session = SessionLocal()
+        try:
+            store = DbPiiMappingStore(session)
+            if store.count_entities(case_id) == 0:
+                return result_json
+            restored = restore_obj(case_id, result_json, store)
+            logger.info(
+                "[case_id=%s] DOCX PII restore_ok entities=%s",
+                case_id,
+                store.count_entities(case_id),
+            )
+            return restored
+        finally:
+            session.close()
+    except Exception as e:
+        logger.warning(
+            "[case_id=%s] DOCX PII restore skipped: %s",
+            case_id,
+            type(e).__name__,
+        )
+        return result_json
 
 
 def ensure_export_dir(case_id: int) -> Path:
@@ -918,7 +950,7 @@ def generate_questions_conclusion_docx(case: Any) -> str:
     Файл: storage/cases/{case_id}/exports/expert_questions_{case_id}.docx
     """
     case_id = getattr(case, "id", 0)
-    result_json = getattr(case, "result_json", None) or {}
+    result_json = _restore_for_docx(case_id, getattr(case, "result_json", None) or {})
 
     export_dir = ensure_export_dir(case_id)
     filename = f"expert_questions_{case_id}.docx"
@@ -941,7 +973,7 @@ def generate_expert_docx(case: Any) -> str:
     Сохраняет в storage/cases/{case_id}/exports/expert_result_{case_id}.docx.
     """
     case_id = getattr(case, "id", 0)
-    result_json = getattr(case, "result_json", None) or {}
+    result_json = _restore_for_docx(case_id, getattr(case, "result_json", None) or {})
 
     export_dir = ensure_export_dir(case_id)
     filename = f"expert_result_{case_id}.docx"

@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     # Пауза между последовательными вызовами Vision (одно фото = один запрос), снижает 429
     VISION_DELAY_BETWEEN_REQUESTS_SECONDS: float = 1.5
 
+    # Fernet-ключ для шифрования таблицы соответствий PII (обязателен для внешних AI-вызовов)
+    # python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    PII_MAPPING_MASTER_KEY: str | None = None
+    # Использовать in-memory store вместо БД (только тесты / отладка)
+    PII_USE_MEMORY_STORE: bool = False
+
     model_config = {
         "env_file": ".env",
         "env_file_encoding": "utf-8",

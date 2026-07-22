@@ -67,8 +67,13 @@ class TestVisionDamageAnalysis(unittest.TestCase):
 
             with (
                 patch.object(settings, "PROXYAPI_API_KEY", "x"),
+                patch.object(settings, "PII_USE_MEMORY_STORE", True),
                 patch(
-                    "app.services.llm.vision_damage_analysis.call_proxyapi_chat_multimodal",
+                    "app.services.llm.vision_damage_analysis.redact_image_for_vision",
+                    side_effect=lambda case_id, path: Path(path),
+                ),
+                patch(
+                    "app.services.llm.vision_damage_analysis.send_anonymized_multimodal",
                     return_value=fake_response,
                 ),
             ):

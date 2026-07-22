@@ -53,6 +53,7 @@ database_url = _resolve_alembic_database_url()
 from app.models.user import User  # noqa: F401
 from app.models.case import Case  # noqa: F401
 from app.models.document import Document  # noqa: F401
+from app.models.pii_mapping import CasePiiMapping  # noqa: F401
 
 config = context.config
 
